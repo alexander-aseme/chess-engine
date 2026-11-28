@@ -154,7 +154,6 @@ assets/        pieces.png
 - [x] Play against the computer (four strengths; search on a background thread)
 - [x] Transposition table with Zobrist hashing
 - [x] Background search in the browser build too (a Web Worker, so the page never pauses)
-- [ ] UCI mode: test against other engines and estimate Elo
 
 ## Credits
 
