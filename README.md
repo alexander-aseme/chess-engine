@@ -111,6 +111,10 @@ python3 -m http.server -d build-web 8000   # then open http://localhost:8000/che
 ```
 
 The page has to be served over HTTP; opening the .html file directly won't load the assets.
+To host it elsewhere, copy `chess.html`, `chess.js`, `chess.wasm`, `chess.data`,
+`engine_worker.js` and `engine_worker.wasm` together. The computer thinks in a Web
+Worker (`engine_worker.*`, just the engine), so the page keeps running while it
+searches, and no special server headers are needed.
 
 ## How it's built
 
@@ -118,6 +122,7 @@ The page has to be served over HTTP; opening the .html file directly won't load 
 src/
   engine/      pure C++ chess logic, no graphics (board, FEN, move generation, search)
   gui/         GLFW window, OpenGL renderer, the playable board view
+  web/         browser build only: runs the engine in a Web Worker
   main.cpp     window/context setup and the frame loop (native + Emscripten)
 tests/         FEN round-trip and perft tests
 tools/         scripts that generate the piece sprite atlas and the sound effects
@@ -148,7 +153,7 @@ assets/        pieces.png
 - [x] Search: negamax + alpha-beta, iterative deepening, quiescence, move ordering
 - [x] Play against the computer (four strengths; search on a background thread)
 - [x] Transposition table with Zobrist hashing
-- [ ] Background search in the browser build too (it currently pauses the page while thinking)
+- [x] Background search in the browser build too (a Web Worker, so the page never pauses)
 - [ ] UCI mode: test against other engines and estimate Elo
 
 ## Credits

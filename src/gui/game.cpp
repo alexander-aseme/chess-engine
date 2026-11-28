@@ -10,6 +10,10 @@
 #include "engine/eval.h"
 #include "engine/notation.h"
 
+#ifdef __EMSCRIPTEN__
+#include "web/engine_client.h"
+#endif
+
 namespace gui {
 
 using namespace chess;
@@ -168,6 +172,9 @@ bool Game::init() {
     settings_ = Settings::load();
     audio_.setVolume(settings_.volume);
     audio_.init();  // optional: the game runs silently without an audio device
+#ifdef __EMSCRIPTEN__
+    web::engineInit(&Game::onEngineResult, this);
+#endif
     newGame();      // a board to show behind the menu; Start begins the match
     return true;
 }
@@ -200,6 +207,9 @@ void Game::newGame() {
     cancelSearch();  // the search thread is done with table_ before it's cleared
     ++searchGen_;
     table_.clear();
+#ifdef __EMSCRIPTEN__
+    web::engineClear();
+#endif
     positions_ = {Board{}};
     moves_.clear();
     sans_.clear();
@@ -334,9 +344,15 @@ void Game::startSearch() {
     searchStartMs_ = nowMs();
 #ifdef __EMSCRIPTEN__
     // No threads in the browser build (they need special server headers), so the
-    // search runs right here; the page pauses for the time budget.
-    searchResult_ = search(positions_, limits, &stopSearch_, {}, &table_);
-    searchDone_ = true;
+    // search runs in a Web Worker and onEngineResult() delivers the move. If the
+    // worker can't run, search right here; the page then pauses while it thinks.
+    ++searchToken_;
+    if (web::engineAvailable()) {
+        web::engineSearch(searchToken_, moves_, limits);
+    } else {
+        searchResult_ = search(positions_, limits, &stopSearch_, {}, &table_);
+        searchDone_ = true;
+    }
 #else
     searchThread_ = std::thread([this, history = positions_, limits] {
         searchResult_ = search(history, limits, &stopSearch_, {}, &table_);
@@ -349,8 +365,24 @@ void Game::cancelSearch() {
     if (!searching_) return;
     stopSearch_ = true;
     if (searchThread_.joinable()) searchThread_.join();
+#ifdef __EMSCRIPTEN__
+    if (!searchDone_) web::engineCancel();  // its result would carry an old token anyway
+#endif
     searching_ = false;
 }
+
+#ifdef __EMSCRIPTEN__
+void Game::onEngineResult(void* self, int token, Move best, bool failed) {
+    auto* game = static_cast<Game*>(self);
+    if (token != game->searchToken_ || !game->searching_) return;  // a cancelled search
+    if (failed) {
+        game->searching_ = false;  // the next frame searches again, on this thread
+        return;
+    }
+    game->searchResult_ = SearchResult{.best = best};
+    game->searchDone_ = true;
+}
+#endif
 
 Move Game::lastMove() const { return ply_ > 0 ? moves_[ply_ - 1] : Move{}; }
 

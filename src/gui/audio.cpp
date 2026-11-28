@@ -1,6 +1,7 @@
 #include "gui/audio.h"
 
 #include <cstdio>
+#include <iterator>  // std::size
 
 #define MINIAUDIO_IMPLEMENTATION
 #define MA_NO_ENCODING  // playback only

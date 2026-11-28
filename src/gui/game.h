@@ -162,6 +162,8 @@ private:
     // the main thread. searchGen_ changes whenever the record changes in a way that
     // makes a running search stale (new game, a takeback), and a result from an
     // older generation is thrown away.
+    // The browser build has no threads; it searches in a Web Worker instead
+    // (web/engine_client.h), and searchToken_ tells its results apart.
     std::thread searchThread_;
     std::atomic<bool> stopSearch_{false};
     std::atomic<bool> searchDone_{false};
@@ -169,7 +171,15 @@ private:
     chess::SearchResult searchResult_;  // written by the thread before searchDone_ is set
     // Shared by the computer's searches within a game, so each move builds on what
     // the previous ones learned. Only the search thread touches it while it runs.
+    // In the browser the worker keeps its own table; this one is only used if the
+    // worker can't run, so it starts small there.
+#ifdef __EMSCRIPTEN__
+    chess::TranspositionTable table_{1};
+    int searchToken_ = 0;
+    static void onEngineResult(void* self, int token, chess::Move best, bool failed);
+#else
     chess::TranspositionTable table_{32};
+#endif
     uint64_t searchGen_ = 0, searchStartGen_ = 0;
     int64_t searchStartMs_ = 0;
 

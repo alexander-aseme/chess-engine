@@ -58,7 +58,7 @@ if(CHESS_BUILD_GUI)
   # downloaded and none of its own CMake targets are built.
   FetchContent_Declare(miniaudio
     GIT_REPOSITORY https://github.com/mackron/miniaudio.git
-    GIT_TAG        0.11.21
+    GIT_TAG        0.11.22
     GIT_SHALLOW    TRUE
     SOURCE_SUBDIR  header-only)
   FetchContent_MakeAvailable(miniaudio)
@@ -84,7 +84,25 @@ if(CHESS_BUILD_GUI)
       -sMIN_WEBGL_VERSION=2
       -sMAX_WEBGL_VERSION=2
       -sALLOW_MEMORY_GROWTH=1
+      -sSTACK_SIZE=2MB  # the search recurses up to 64 plies with a MoveList per ply; the 64 KB default overflows
       --preload-file ${CMAKE_SOURCE_DIR}/assets@/assets)
+
+    # The computer's search runs in a Web Worker so the page doesn't pause while
+    # it thinks. engine_worker.js/.wasm hold just the engine and must be served
+    # next to chess.js.
+    target_sources(chess PRIVATE src/web/engine_client.cpp)
+    add_executable(engine_worker src/web/engine_worker.cpp)
+    target_link_libraries(engine_worker PRIVATE engine)
+    target_link_options(engine_worker PRIVATE
+      --no-entry
+      -sENVIRONMENT=worker
+      -sALLOW_MEMORY_GROWTH=1
+      -sSTACK_SIZE=2MB  # see above
+      -sEXPORTED_FUNCTIONS=_engine_search,_engine_clear,_malloc,_free
+      --pre-js ${CMAKE_SOURCE_DIR}/src/web/engine_worker_pre.js)
+    set_property(TARGET engine_worker APPEND PROPERTY LINK_DEPENDS
+      ${CMAKE_SOURCE_DIR}/src/web/engine_worker_pre.js)
+    add_dependencies(chess engine_worker)
   else()
     set(GLFW_BUILD_DOCS     OFF CACHE BOOL "" FORCE)
     set(GLFW_BUILD_TESTS    OFF CACHE BOOL "" FORCE)
