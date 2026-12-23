@@ -1,6 +1,8 @@
 // Entry point: creates the window and GL context, then runs the frame loop.
 // The same code builds natively (macOS/Linux) and for the browser (Emscripten).
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
@@ -11,6 +13,7 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
+#include <emscripten/html5.h>
 #endif
 
 namespace {
@@ -19,19 +22,24 @@ struct App {
     GLFWwindow* window = nullptr;
     gui::Renderer renderer;
     gui::Game game;
+    // Window units per point the game draws in. Always 1 on desktop; see fillPage().
+    float pointScale = 1.0f;
 };
 
 void onMouseButton(GLFWwindow* w, int button, int action, int /*mods*/) {
     if (button != GLFW_MOUSE_BUTTON_LEFT) return;
     auto* app = static_cast<App*>(glfwGetWindowUserPointer(w));
     double x, y;
-    glfwGetCursorPos(w, &x, &y);  // window points, same space we draw in
+    glfwGetCursorPos(w, &x, &y);
+    x /= app->pointScale;  // to points, the space we draw in
+    y /= app->pointScale;
     if (action == GLFW_PRESS) app->game.onMouseDown(float(x), float(y));
     if (action == GLFW_RELEASE) app->game.onMouseUp(float(x), float(y));
 }
 
 void onCursorPos(GLFWwindow* w, double x, double y) {
-    static_cast<App*>(glfwGetWindowUserPointer(w))->game.onMouseMove(float(x), float(y));
+    auto* app = static_cast<App*>(glfwGetWindowUserPointer(w));
+    app->game.onMouseMove(float(x) / app->pointScale, float(y) / app->pointScale);
 }
 
 void onScroll(GLFWwindow* w, double /*dx*/, double dy) {
@@ -49,8 +57,10 @@ void render(App* app) {
     glfwGetWindowSize(app->window, &winW, &winH);
     glfwGetFramebufferSize(app->window, &fbW, &fbH);
 
-    app->renderer.beginFrame(winW, winH, fbW, fbH, {0.16f, 0.15f, 0.14f, 1.0f});
-    app->game.draw(app->renderer, float(winW), float(winH));
+    int w = int(std::lround(float(winW) / app->pointScale));
+    int h = int(std::lround(float(winH) / app->pointScale));
+    app->renderer.beginFrame(w, h, fbW, fbH, {0.16f, 0.15f, 0.14f, 1.0f});
+    app->game.draw(app->renderer, float(w), float(h));
     app->renderer.endFrame();
 
     glfwSwapBuffers(app->window);
@@ -75,11 +85,39 @@ void findAssets(const char* argv0) {
     if (!ec && fs::exists(dir / "assets", ec)) fs::current_path(dir, ec);
 }
 
+#ifdef __EMSCRIPTEN__
+// Keeps the game the size the page gives the canvas (web/shell.html: the whole
+// browser window), at the screen's real resolution so it's sharp on HiDPI screens.
+// A window here is measured in those device pixels, and pointScale is how many make
+// up a point. When the canvas is smaller than the layout needs, as on a phone held
+// sideways, points shrink so that everything still fits.
+void fillPage(App* app) {
+    double cssW = 0, cssH = 0;
+    if (emscripten_get_element_css_size("#canvas", &cssW, &cssH) != EMSCRIPTEN_RESULT_SUCCESS) return;
+    if (cssW < 1 || cssH < 1) return;  // hidden
+
+    int minW, minH;
+    gui::Game::minimumWindowSize(minW, minH);
+    double zoom = std::min({1.0, cssW / minW, cssH / minH});
+    double dpr = emscripten_get_device_pixel_ratio();
+    app->pointScale = float(dpr * zoom);
+
+    int w = std::max(1, int(std::lround(cssW * dpr)));
+    int h = std::max(1, int(std::lround(cssH * dpr)));
+    int winW, winH;
+    glfwGetWindowSize(app->window, &winW, &winH);
+    if (w != winW || h != winH) glfwSetWindowSize(app->window, w, h);
+}
+#endif
+
 // One frame. Browsers don't allow an infinite loop on the main thread, so on
 // the web Emscripten calls this once per animation frame instead.
 void frame(void* userData) {
     auto* app = static_cast<App*>(userData);
     glfwPollEvents();
+#ifdef __EMSCRIPTEN__
+    fillPage(app);
+#endif
     render(app);
     if (app->game.quitRequested()) glfwSetWindowShouldClose(app->window, GLFW_TRUE);  // Quit in the menu
 }
