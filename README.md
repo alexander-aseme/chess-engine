@@ -1,10 +1,13 @@
 # Chess
 
 [![Build](https://github.com/alexander-aseme/chess-engine/actions/workflows/build.yml/badge.svg)](https://github.com/alexander-aseme/chess-engine/actions/workflows/build.yml)
+[![Deploy](https://github.com/alexander-aseme/chess-engine/actions/workflows/deploy.yml/badge.svg)](https://github.com/alexander-aseme/chess-engine/actions/workflows/deploy.yml)
 
 A chess game and engine written from scratch in C++20, with an
 OpenGL renderer on top of GLFW. Runs natively on macOS, Linux and Windows and in the
 browser through WebAssembly.
+
+**[▶ Play in your browser](https://alexander-aseme.github.io/chess-engine/)**
 
 ![screenshot](docs/screenshot.png)
 
@@ -115,6 +118,10 @@ To host it elsewhere, copy `chess.html`, `chess.js`, `chess.wasm`, `chess.data`,
 `engine_worker.js` and `engine_worker.wasm` together. The computer thinks in a Web
 Worker (`engine_worker.*`, just the engine), so the page keeps running while it
 searches, and no special server headers are needed.
+
+Every push to `main` builds this version and publishes it to
+[GitHub Pages](https://alexander-aseme.github.io/chess-engine/) through
+[GitHub Actions](.github/workflows/deploy.yml). The page around the game is `web/shell.html`.
 
 ## How it's built
 

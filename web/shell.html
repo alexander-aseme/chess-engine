@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- Page for the browser build. Emscripten replaces the SCRIPT tag at the bottom
+     with the one that loads chess.js, and writes the result to chess.html. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A chess game and engine written from scratch in C++20, running in the browser through WebAssembly.">
+  <title>Chess</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: #292624;  /* the game's clear colour */
+      color: #e8e6e3;
+      font: 15px/1.5 system-ui, sans-serif;
+    }
+    /* The game renders at 1040x760. Emscripten's GLFW maps mouse positions when CSS
+       scales the canvas, so shrink it to whatever fits, leaving room for the footer. */
+    #game {
+      position: relative;
+      width: min(100%, 1040px, max(320px, (100vh - 110px) * 1040 / 760));
+      aspect-ratio: 1040 / 760;
+    }
+    #canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
+    }
+    #status {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      text-align: center;
+      pointer-events: none;
+    }
+    #status[hidden] { display: none; }
+    footer { text-align: center; color: #b5b0aa; }
+    kbd {
+      padding: 1px 6px;
+      border: 1px solid #5a5550;
+      border-radius: 4px;
+      color: #e8e6e3;
+      font: inherit;
+      font-size: 13px;
+    }
+    a { color: #9fc774; }
+  </style>
+</head>
+<body>
+  <main id="game">
+    <canvas id="canvas" width="1040" height="760" tabindex="-1" aria-label="Chess game"></canvas>
+    <div id="status" role="status">Loading…</div>
+  </main>
+  <footer>
+    <kbd>←</kbd> <kbd>→</kbd> step through moves &nbsp;
+    <kbd>F</kbd> flip &nbsp;
+    <kbd>N</kbd> next game &nbsp;
+    <kbd>Esc</kbd> menu<br>
+    <a href="https://github.com/alexander-aseme/chess-engine">Source code on GitHub</a>
+  </footer>
+  <script>
+    var statusEl = document.getElementById('status');
+    var canvasEl = document.getElementById('canvas');
+    var started = false;
+    function fail(text) {
+      if (started) return;
+      statusEl.textContent = text;
+      statusEl.hidden = false;
+    }
+    canvasEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+    var Module = {
+      canvas: canvasEl,
+      print: function (text) { console.log(text); },
+      printErr: function (text) { console.error(text); },
+      onRuntimeInitialized: function () { started = true; statusEl.hidden = true; },
+      onAbort: function () { started = false; fail('The game stopped unexpectedly. Reload the page to try again.'); }
+    };
+
+    // Test on a separate canvas: one that has a context can't be given another kind.
+    if (!document.createElement('canvas').getContext('webgl2')) {
+      // Without this the game would start anyway and leave a blank canvas.
+      Module.noInitialRun = true;
+      Module.onRuntimeInitialized = function () {};
+      fail('This game needs WebGL 2, which this browser doesn\'t support or has turned off.');
+    } else {
+      window.addEventListener('error', function () { fail('The game failed to load. Reload the page to try again.'); }, true);
+      window.addEventListener('unhandledrejection', function () { fail('The game failed to load. Reload the page to try again.'); });
+    }
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

@@ -85,7 +85,9 @@ if(CHESS_BUILD_GUI)
       -sMAX_WEBGL_VERSION=2
       -sALLOW_MEMORY_GROWTH=1
       -sSTACK_SIZE=2MB  # the search recurses up to 64 plies with a MoveList per ply; the 64 KB default overflows
+      --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html
       --preload-file ${CMAKE_SOURCE_DIR}/assets@/assets)
+    set_property(TARGET chess APPEND PROPERTY LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
 
     # The computer's search runs in a Web Worker so the page doesn't pause while
     # it thinks. engine_worker.js/.wasm hold just the engine and must be served
