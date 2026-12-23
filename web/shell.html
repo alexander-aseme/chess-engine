@@ -9,26 +9,18 @@
   <title>Chess</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>">
   <style>
-    * { box-sizing: border-box; }
     body {
       margin: 0;
-      min-height: 100vh;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
+      overflow: hidden;
       background: #292624;  /* the game's clear colour */
       color: #e8e6e3;
       font: 15px/1.5 system-ui, sans-serif;
     }
-    /* The game renders at 1040x760. Emscripten's GLFW maps mouse positions when CSS
-       scales the canvas, so shrink it to whatever fits, leaving room for the footer. */
+    /* Fills the window. The game follows the canvas's size (fillPage in src/main.cpp)
+       and lays itself out to suit; !important keeps Emscripten from fixing the size. */
     #game {
-      position: relative;
-      width: min(100%, 1040px, max(320px, (100vh - 110px) * 1040 / 760));
-      aspect-ratio: 1040 / 760;
+      position: fixed;
+      inset: 0;
     }
     #canvas {
       display: block;
@@ -47,16 +39,19 @@
       pointer-events: none;
     }
     #status[hidden] { display: none; }
-    footer { text-align: center; color: #b5b0aa; }
-    kbd {
-      padding: 1px 6px;
-      border: 1px solid #5a5550;
-      border-radius: 4px;
-      color: #e8e6e3;
-      font: inherit;
-      font-size: 13px;
+    /* Sits in the empty margin the game leaves under the board. */
+    #source {
+      position: fixed;
+      right: 10px;
+      bottom: 3px;
+      color: #8f8a84;
+      font-size: 12px;
+      line-height: 18px;
+      text-decoration: none;
     }
-    a { color: #9fc774; }
+    #source:hover, #source:focus { color: #9fc774; text-decoration: underline; }
+    /* Below this the game zooms out and the margin gets too thin. */
+    @media (max-height: 600px), (max-width: 304px) { #source { display: none; } }
   </style>
 </head>
 <body>
@@ -64,13 +59,7 @@
     <canvas id="canvas" width="1040" height="760" tabindex="-1" aria-label="Chess game"></canvas>
     <div id="status" role="status">Loading…</div>
   </main>
-  <footer>
-    <kbd>←</kbd> <kbd>→</kbd> step through moves &nbsp;
-    <kbd>F</kbd> flip &nbsp;
-    <kbd>N</kbd> next game &nbsp;
-    <kbd>Esc</kbd> menu<br>
-    <a href="https://github.com/alexander-aseme/chess-engine">Source code on GitHub</a>
-  </footer>
+  <a id="source" href="https://github.com/alexander-aseme/chess-engine">Source code on GitHub</a>
   <script>
     var statusEl = document.getElementById('status');
     var canvasEl = document.getElementById('canvas');
